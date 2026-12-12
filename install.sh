@@ -48,7 +48,11 @@ fi
 export GOTOOLCHAIN="${GOTOOLCHAIN:-auto}"   # fetches the Go version go.mod asks for, if newer
 
 # 4. Source: use this checkout if run from one, else clone/update
-here="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" 2>/dev/null && pwd || true)"
+# (only when run as a file, e.g. ./install.sh; under `curl | bash` there is no script path)
+here=""
+if [ -n "${BASH_SOURCE[0]:-}" ] && [ -f "${BASH_SOURCE[0]}" ]; then
+  here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+fi
 if [ -n "$here" ] && [ -f "$here/go.mod" ] && grep -q 'module github.com/aysakaysa/wawow' "$here/go.mod"; then
   SRC="$here"
   say "Building from this checkout: $SRC"
