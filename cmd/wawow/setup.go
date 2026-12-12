@@ -40,13 +40,16 @@ func cmdSetup(args []string) error {
 		return err
 	}
 
-	fmt.Println("\n── 3/3  Connect to Claude ─────────────────────────")
+	fmt.Println("\n── 3/3  Connect to editors ─────────────────────────")
 	if *noClaude {
 		fmt.Println("skipped (--no-claude). Register later with:")
 		fmt.Printf("  claude mcp add --scope user wawow -- %s mcp\n", exe)
 	} else {
 		registerClaudeCode(exe)
 		registerClaudeDesktop(exe)
+		registerCursor(exe)
+		registerWindsurf(exe)
+		registerVSCode(exe)
 	}
 
 	fmt.Print(`
@@ -194,4 +197,95 @@ func mergeDesktopConfig(data []byte, exe string) ([]byte, bool, error) {
 		return nil, false, err
 	}
 	return append(out, '\n'), true, nil
+}
+
+// registerCursor writes wawow into Cursor's mcp.json (~/.cursor/mcp.json).
+func registerCursor(exe string) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Printf("Cursor: could not determine home dir (%v)\n", err)
+		return
+	}
+	cursorDir := filepath.Join(home, ".cursor")
+	configPath := filepath.Join(cursorDir, "mcp.json")
+	if _, err := os.Stat(filepath.Join(cursorDir)); os.IsNotExist(err) {
+		fmt.Printf("Cursor: not installed (no ~/.cursor directory). After installing, run:\n  See: https://docs.cursor.com/context/model-context-protocol\n")
+		return
+	}
+	writeMCPConfig(configPath, "Cursor", exe)
+}
+
+// registerWindsurf writes wawow into Windsurf's mcp_config.json (~/.codeium/windsurf/mcp_config.json).
+func registerWindsurf(exe string) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Printf("Windsurf: could not determine home dir (%v)\n", err)
+		return
+	}
+	wsDir := filepath.Join(home, ".codeium", "windsurf")
+	configPath := filepath.Join(wsDir, "mcp_config.json")
+	if _, err := os.Stat(wsDir); os.IsNotExist(err) {
+		fmt.Printf("Windsurf: not installed (no ~/.codeium/windsurf directory). After installing, run:\n  See: https://docs.codeium.com/windsurf/mcp\n")
+		return
+	}
+	writeMCPConfig(configPath, "Windsurf", exe)
+}
+
+// registerVSCode writes wawow into VS Code's settings.json mcp.servers section.
+func registerVSCode(exe string) {
+	code := findVSCode()
+	if code == "" {
+		fmt.Printf("VS Code: not found. After installing, add wawow to your settings.json:\n  \"chat.mcp.servers\": {\"wawow\": {\"command\": \"%s\", \"args\": [\"mcp\"]}}\n", exe)
+		return
+	}
+	// VS Code MCP servers are configured via settings.json — we just print guidance
+	// because modifying user settings.json programmatically is risky.
+	fmt.Printf("VS Code: found at %s. Add to settings.json:\n  \"chat.mcp.servers.wawow\": {\"command\": \"%s\", \"args\": [\"mcp\"]}\n", code, exe)
+}
+
+// writeMCPConfig reads an existing mcp.json (or creates one), adds the wawow server entry,
+// and writes it back. Existing servers are preserved.
+func writeMCPConfig(path, editor, exe string) {
+	type mcpServer struct {
+		Command string   `json:"command"`
+		Args    []string `json:"args"`
+	}
+	type mcpConfig struct {
+		Servers map[string]mcpServer `json:"mcpServers"`
+	}
+
+	cfg := mcpConfig{Servers: make(map[string]mcpServer)}
+	if data, err := os.ReadFile(path); err == nil {
+		_ = json.Unmarshal(data, &cfg)
+		if cfg.Servers == nil {
+			cfg.Servers = make(map[string]mcpServer)
+		}
+	}
+
+	// Check if already registered with the same exe
+	if existing, ok := cfg.Servers["wawow"]; ok && existing.Command == exe {
+		fmt.Printf("%s: ✓ already registered\n", editor)
+		return
+	}
+
+	cfg.Servers["wawow"] = mcpServer{Command: exe, Args: []string{"mcp"}}
+	data, err := json.MarshalIndent(cfg, "", "  ")
+	if err != nil {
+		fmt.Printf("%s: could not marshal config (%v)\n", editor, err)
+		return
+	}
+	if err := os.WriteFile(path, data, 0644); err != nil {
+		fmt.Printf("%s: could not write %s (%v)\n", editor, path, err)
+		return
+	}
+	fmt.Printf("%s: ✓ registered (%s)\n", editor, path)
+}
+
+func findVSCode() string {
+	for _, name := range []string{"code", "code-insiders", "code-exploration"} {
+		if p, err := exec.LookPath(name); err == nil {
+			return p
+		}
+	}
+	return ""
 }
