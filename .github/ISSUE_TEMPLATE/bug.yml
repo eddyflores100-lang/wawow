@@ -1,0 +1,17 @@
+name: Bug report
+description: Something doesn't work
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happened
+      description: Don't paste real chat content or phone numbers.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: macOS version and chip
+  - type: textarea
+    attributes:
+      label: Output of `wawow status`
+      render: text

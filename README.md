@@ -1,7 +1,71 @@
-# wawow — read-only WhatsApp context for AI
+<div align="center">
 
-wawow links to your WhatsApp or WhatsApp Business number as a **linked device** (like WhatsApp Web), stores your
-chats in an **encrypted local database**, and lets Claude read them through **read-only MCP tools**.
+# wawow
+
+### The WhatsApp MCP that can't send.
+
+Ask Claude what's waiting on you in WhatsApp. It reads your chats from an encrypted database on your Mac.
+It can never reply, react, mark anything read or show you online. A test fails the build if anyone adds a way to.
+
+[![CI](https://github.com/aysakaysa/wawow/actions/workflows/ci.yml/badge.svg)](https://github.com/aysakaysa/wawow/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-25D366)](LICENSE)
+![macOS](https://img.shields.io/badge/macOS-Apple%20Silicon%20%7C%20Intel-111)
+![MCP](https://img.shields.io/badge/MCP-Claude%20Code%20%2B%20Desktop-111)
+![Go](https://img.shields.io/github/go-mod/go-version/aysakaysa/wawow)
+
+<img src="docs/assets/demo-awaiting.gif" alt="Claude answering 'What's waiting on me in WhatsApp?' using wawow" width="820">
+
+<sub>Demo uses synthetic chats.</sub>
+
+</div>
+
+## One-command install (macOS)
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/aysakaysa/wawow/main/install.sh | bash
+```
+
+Scan the QR with WhatsApp → **Linked devices** → **Link a device**. wawow registers itself with Claude Code and
+Claude Desktop. Then ask:
+
+| Ask Claude | Tool it uses |
+|---|---|
+| *"What's waiting on me in WhatsApp?"* | `awaiting_me` |
+| *"Summarise the Ops Team group since Monday."* | `get_messages`, `chat_activity` |
+| *"Did anyone send me the invoice PDF last week?"* | `search_messages`, `get_media` |
+| *"Find every message about the wedding venue, in English or Hindi."* | `search_messages` (FTS: English, Hinglish, Devanagari) |
+| *"Give me a daily digest of my chats."* | prompt `daily_digest` |
+
+<details>
+<summary>What the installer does (click)</summary>
+
+<img src="docs/assets/demo-install.gif" alt="wawow install and setup" width="760">
+
+</details>
+
+## Why another WhatsApp MCP?
+
+Most WhatsApp MCP servers give the model a **send** tool. That's the setup security researchers
+[used to leak a user's WhatsApp history through a malicious MCP server](https://invariantlabs.ai/blog/whatsapp-mcp-exploited).
+If the model can send, a prompt injection can send.
+
+wawow takes the send button away and proves it:
+
+<img src="docs/assets/demo-cant-send.gif" alt="Adding a SendMessage call makes make test fail" width="760">
+
+| | wawow | Typical WhatsApp MCP |
+|---|---|---|
+| Send / reply / react tools | **None.** Enforced by `internal/guard` in `make test` | Yes |
+| Read receipts (blue ticks), typing, "online" | **Never sent** | Varies |
+| Message storage | **SQLCipher**, key in macOS Keychain; media AES-256-GCM | Usually plain SQLite |
+| Chat content in logs | **No** (allowlisted log fields, hashed audit log) | Varies |
+| Prompt-injection framing | Content wrapped in `<whatsapp_data>`, control/invisible chars stripped | Rarely |
+| Install | One command, auto-registers with Claude | Usually manual config |
+| Platforms | macOS only (for now) | Often cross-platform |
+
+**Honest limits.** Read-only removes the most dangerous tool. It doesn't make prompt injection disappear: if Claude
+also has tools that can send data out (web fetch, email, other MCPs), a malicious message could still try to steer
+it. Treat chat content as untrusted, and think before combining MCPs.
 
 > Unofficial; not affiliated with WhatsApp or Meta. Unofficial clients may violate WhatsApp's Terms.
 > Being read-only minimises ban-triggering behaviour; it does not eliminate the risk. Use at your own risk.
@@ -20,7 +84,7 @@ chats in an **encrypted local database**, and lets Claude read them through **re
 - **Protocol-automatic traffic** (whatsmeow, invisible to contacts): grey-tick delivery receipts
   (sent as "inactive"), decryption-retry receipts, prekey uploads, app-state key requests and undecryptable-message re-requests to your own phone.
 
-## Install (macOS)
+## Install details
 ```sh
 curl -fsSL https://raw.githubusercontent.com/aysakaysa/wawow/main/install.sh | bash
 ```
@@ -90,6 +154,10 @@ and remove `wawow` from `mcpServers` in the Claude Desktop config.
 `cmd/wawow` CLI · `internal/wa` (only whatsmeow importer) · `ingest` (events → rows) · `daemon`
 (connection, backfill, media) · `store` (SQLCipher, schema, Reader/Writer) · `mcp` (tools) ·
 `guard` (read-only enforcement) · `keychain`, `cryptox`, `media`, `audit`, `logx`, `lock`, `agent`.
+
+## Contributing & security
+Issues and PRs welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities privately: see [SECURITY.md](SECURITY.md).
+Design history: [docs/build-notes.md](docs/build-notes.md).
 
 ## License
 MIT (see `LICENSE`). wawow uses [whatsmeow](https://github.com/tulir/whatsmeow) (MPL-2.0) to speak
