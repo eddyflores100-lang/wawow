@@ -1,0 +1,10 @@
+# data / secrets — never commit
+*.db
+*.db-wal
+*.db-shm
+*.enc
+.env
+/data/
+/dist/
+/wawow
+/build/
