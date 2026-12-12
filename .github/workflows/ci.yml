@@ -19,3 +19,8 @@ jobs:
         run: make vet
       - name: Test (includes the read-only guard)
         run: make test
+      - name: Installer builds from this checkout
+        run: |
+          export PATH="$RUNNER_TEMP/bin:$PATH"
+          WAWOW_NO_SETUP=1 WAWOW_PREFIX="$RUNNER_TEMP/bin" ./install.sh
+          "$RUNNER_TEMP/bin/wawow" version
